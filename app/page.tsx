@@ -1,103 +1,173 @@
-import Image from "next/image";
+'use client'
+
+import { useState } from 'react'
+import { useQuery } from 'convex/react'
+import { api } from '@/convex/_generated/api'
+import Navigation from '@/components/Navigation'
+import Link from 'next/link'
+import { TreePine, Eye, Calendar, Search, Filter, TrendingUp } from 'lucide-react'
+import ReactStarsRating from 'react-rating-stars-component'
+
+type SortOption = 'newest' | 'oldest' | 'highest-rated' | 'most-popular'
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [searchQuery, setSearchQuery] = useState('')
+  const [sortBy, setSortBy] = useState<SortOption>('newest')
+  
+  const skilltrees = useQuery(api.skilltrees.getPublicSkilltrees, { limit: 50 })
+  
+  // Filter and sort skilltrees
+  const filteredAndSortedSkilltrees = skilltrees
+    ?.filter(tree => 
+      tree.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      tree.description?.toLowerCase().includes(searchQuery.toLowerCase())
+    )
+    .sort((a, b) => {
+      switch (sortBy) {
+        case 'newest':
+          return b._creationTime - a._creationTime
+        case 'oldest':
+          return a._creationTime - b._creationTime
+        case 'highest-rated':
+          // TODO: Add rating sorting when ratings are integrated
+          return b._creationTime - a._creationTime
+        case 'most-popular':
+          // TODO: Add popularity sorting
+          return b._creationTime - a._creationTime
+        default:
+          return b._creationTime - a._creationTime
+      }
+    })
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const formatDate = (timestamp: number) => {
+    return new Date(timestamp).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    })
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <Navigation />
+      
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {/* Search Header */}
+        <div className="bg-white rounded-lg shadow-sm border p-6 mb-6">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="flex-1">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
+                <input
+                  type="text"
+                  placeholder="Search skill trees..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                />
+              </div>
+            </div>
+            
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-2">
+                <Filter className="h-5 w-5 text-gray-500" />
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortOption)}
+                  className="border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                >
+                  <option value="newest">Newest First</option>
+                  <option value="oldest">Oldest First</option>
+                  <option value="highest-rated">Highest Rated</option>
+                  <option value="most-popular">Most Popular</option>
+                </select>
+              </div>
+            </div>
+          </div>
         </div>
+
+        {/* Skilltree Feed */}
+        {skilltrees === undefined ? (
+          <div className="flex justify-center py-12">
+            <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-green-600"></div>
+          </div>
+        ) : filteredAndSortedSkilltrees?.length === 0 ? (
+          <div className="text-center py-12">
+            <TreePine className="mx-auto h-16 w-16 text-gray-400 mb-4" />
+            <h3 className="text-xl font-medium text-gray-900 mb-2">
+              {searchQuery ? 'No matching skill trees found' : 'No public skill trees yet'}
+            </h3>
+            <p className="text-gray-500 mb-6">
+              {searchQuery 
+                ? 'Try adjusting your search terms or filters' 
+                : 'Be the first to create and share a skill tree with the community!'}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {filteredAndSortedSkilltrees?.map((tree) => (
+              <div
+                key={tree._id}
+                className="bg-white border rounded-lg hover:shadow-md transition-shadow p-6"
+              >
+                <div className="flex items-start space-x-4">
+                  <TreePine className="h-8 w-8 text-green-600 flex-shrink-0 mt-1" />
+                  
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between mb-2">
+                      <h2 className="text-xl font-semibold text-gray-900 hover:text-green-600">
+                        <Link href={`/tree/${tree.slug}`}>
+                          {tree.title}
+                        </Link>
+                      </h2>
+                      
+                      <div className="flex items-center space-x-2 ml-4">
+                        <Link
+                          href={`/tree/${tree.slug}`}
+                          className="inline-flex items-center px-3 py-1.5 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+                        >
+                          <Eye className="h-4 w-4 mr-1" />
+                          View
+                        </Link>
+                      </div>
+                    </div>
+                    
+                    {tree.description && (
+                      <p className="text-gray-600 mb-3 line-clamp-2">
+                        {tree.description}
+                      </p>
+                    )}
+                    
+                    <div className="flex items-center space-x-6 text-sm text-gray-500">
+                      <div className="flex items-center space-x-1">
+                        <Calendar className="h-4 w-4" />
+                        <span>{formatDate(tree._creationTime)}</span>
+                      </div>
+                      
+                      <div className="flex items-center space-x-1">
+                        <ReactStarsRating
+                          count={5}
+                          value={0} // TODO: Add actual rating data
+                          size={16}
+                          edit={false}
+                          color="#d1d5db"
+                          activeColor="#fbbf24"
+                        />
+                        <span>(0 ratings)</span>
+                      </div>
+                      
+                      <div className="flex items-center space-x-1">
+                        <TrendingUp className="h-4 w-4" />
+                        <span>0 learning</span> {/* TODO: Add learner count */}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
     </div>
-  );
+  )
 }
