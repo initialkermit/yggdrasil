@@ -198,7 +198,7 @@ export default function ViewSkillTree() {
                       <div className="flex items-center">
                         <span>by</span>
                         <Link 
-                          href={currentUser?._id === skilltree.author._id ? `/dashboard` : `/user/${skilltree.author._id}`}
+                          href={currentUser?._id === skilltree.author._id ? `/dashboard` : `/profile/${skilltree.author.slug || skilltree.author._id}`}
                           className="ml-1 text-green-600 hover:text-green-700 font-medium"
                         >
                           {skilltree.author.name}
@@ -207,7 +207,7 @@ export default function ViewSkillTree() {
                           <span className="ml-2 text-xs text-gray-500">
                             (forked from{' '}
                             <Link 
-                              href={`/user/${skilltree.originalCreator._id}`}
+                              href={`/profile/${skilltree.originalCreator.slug || skilltree.originalCreator._id}`}
                               className="text-green-600 hover:text-green-700"
                             >
                               {skilltree.originalCreator.name}

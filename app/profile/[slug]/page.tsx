@@ -9,14 +9,14 @@ import Navigation from '@/components/Navigation'
 import Link from 'next/link'
 import { TreePine, Calendar, User, TrendingUp, Star } from 'lucide-react'
 
-export default function UserProfile() {
+export default function ProfilePage() {
   const params = useParams()
-  const userId = params.userId as Id<"users">
+  const slug = params.slug as string
   const [activeTab, setActiveTab] = useState<'published' | 'learning'>('published')
   
-  const userProfile = useQuery(api.users.getUserPublicProfile, { userId })
-  const publishedTrees = useQuery(api.skilltrees.getUserPublicSkilltrees, { userId })
-  const learningTrees = useQuery(api.skilltrees.getUserLearningSkilltrees, { userId })
+  const userProfile = useQuery(api.users.getUserBySlug, { slug })
+  const publishedTrees = useQuery(api.skilltrees.getUserPublicSkilltrees, userProfile?._id ? { userId: userProfile._id } : "skip")
+  const learningTrees = useQuery(api.skilltrees.getUserLearningSkilltrees, userProfile?._id ? { userId: userProfile._id } : "skip")
 
   const formatDate = (timestamp: number) => {
     return new Date(timestamp).toLocaleDateString('en-US', {

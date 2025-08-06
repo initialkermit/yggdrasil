@@ -127,11 +127,13 @@ export const getBySlug = query({
       ...skilltree,
       author: {
         name: author?.name || 'Unknown',
-        _id: author?._id
+        _id: author?._id,
+        slug: author?.slug
       },
       originalCreator: originalCreator ? {
         name: originalCreator.name || 'Unknown',
-        _id: originalCreator._id
+        _id: originalCreator._id,
+        slug: originalCreator.slug
       } : null
     }
   },
@@ -276,7 +278,8 @@ export const getPublicSkilltreesWithStats = query({
           ...tree,
           author: {
             name: author?.name || 'Unknown',
-            _id: author?._id
+            _id: author?._id,
+            slug: author?.slug
           },
           averageRating: Math.round(averageRating * 100) / 100,
           totalRatings: ratings.length,

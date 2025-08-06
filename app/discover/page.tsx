@@ -79,7 +79,7 @@ export default function Discover() {
                         <div className="flex items-center">
                           <span>by</span>
                           <Link 
-                            href={`/user/${tree.author._id}`}
+                            href={`/profile/${tree.author.slug || tree.author._id}`}
                             className="ml-1 text-green-600 hover:text-green-700 font-medium"
                           >
                             {tree.author.name}

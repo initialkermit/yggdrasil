@@ -1,6 +1,7 @@
 import { query, mutation } from './_generated/server'
 import { v } from 'convex/values'
 import { generateSlug } from '../lib/utils'
+import { api } from './_generated/api'
 
 export const getCurrentUser = query({
   args: {},
@@ -93,13 +94,29 @@ export const getUserByClerkId = query({
   },
 })
 
-export const getUserBySlug = query ({
+export const getUserBySlug = query({
   args: { slug: v.string() },
-  handler: async (ctx, args) => {
-    return await ctx.db
+  handler: async (ctx, args): Promise<any> => {
+    // Fetch the user by their slug
+    const user = await ctx.db
       .query('users')
       .withIndex('by_slug', (q) => q.eq('slug', args.slug))
       .unique()
+
+    // If no user is found with the given slug, return null
+    if (!user) {
+      return null
+    }
+
+    // Now that we have the user, fetch their profile statistics using their _id
+    // We use ctx.runQuery to call another Convex query from within this one.
+    const stats: any = await ctx.runQuery(api.users.getUserProfileStats, { userId: user._id })
+
+    // Return the user object combined with their statistics
+    return {
+      ...user, // Spreads all properties of the user document
+      stats    // Adds the calculated statistics as a 'stats' property
+    }
   },
 })
 

@@ -167,7 +167,7 @@ function HomeContent() {
                       <div className="flex items-center space-x-1">
                         <span className="text-gray-500">by</span>
                         <Link 
-                          href={currentUser?._id === tree.author._id ? `/dashboard` : `/user/${tree.author._id}`}
+                          href={currentUser?._id === tree.author._id ? `/dashboard` : `/profile/${tree.author.slug || tree.author._id}`}
                           className="text-gray-600 hover:text-green-600 transition-colors"
                           onClick={(e) => e.stopPropagation()}
                         >
