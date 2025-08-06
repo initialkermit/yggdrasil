@@ -5,13 +5,16 @@ export default defineSchema({
   users: defineTable({
     clerkUserId: v.string(),
     name: v.string(),
-    username: v.optional(v.string()),
+    username: v.optional(v.string()), // Keep as optional if not everyone needs one immediately
     email: v.string(),
+    slug: v.optional(v.string()),
     bio: v.optional(v.string()),
     profilePicture: v.optional(v.string()),
     isSetupComplete: v.optional(v.boolean()),
-  }).index("by_clerk_user_id", ["clerkUserId"])
-    .index("by_username", ["username"]),
+  })
+    .index("by_clerk_user_id", ["clerkUserId"])
+    .index("by_username", ["username"])
+    .index("by_slug", ["slug"]),
 
   skilltrees: defineTable({
     title: v.string(),

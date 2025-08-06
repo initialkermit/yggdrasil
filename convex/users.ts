@@ -1,5 +1,6 @@
 import { query, mutation } from './_generated/server'
 import { v } from 'convex/values'
+import { generateSlug } from '../lib/utils'
 
 export const getCurrentUser = query({
   args: {},
@@ -88,6 +89,16 @@ export const getUserByClerkId = query({
     return await ctx.db
       .query('users')
       .withIndex('by_clerk_user_id', (q) => q.eq('clerkUserId', args.clerkUserId))
+      .unique()
+  },
+})
+
+export const getUserBySlug = query ({
+  args: { slug: v.string() },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query('users')
+      .withIndex('by_slug', (q) => q.eq('slug', args.slug))
       .unique()
   },
 })
@@ -201,6 +212,7 @@ export const updateProfile = mutation({
     bio: v.optional(v.string()),
     profilePicture: v.optional(v.string()),
   },
+
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) {
@@ -215,6 +227,8 @@ export const updateProfile = mutation({
     if (!user) {
       throw new Error('User not found')
     }
+
+    const updateData: any = {}
 
     // Check username uniqueness if provided
     if (args.username !== undefined) {
@@ -231,9 +245,20 @@ export const updateProfile = mutation({
       if (existingUserWithUsername && existingUserWithUsername._id !== user._id) {
         throw new Error('Username already taken')
       }
+
+      const slug = generateSlug(args.username)
+      const existingSlug = await ctx.db
+      .query('users')
+      .withIndex('by_slug', (q) => q.eq('slug', slug))
+      .unique()
+
+      if (existingSlug && existingSlug._id !== user._id) {
+        throw new Error('Generated profile URL is already in use. Please try a slightly different username.')
+      }
+
+      updateData.slug = slug
     }
 
-    const updateData: any = {}
     if (args.name !== undefined) updateData.name = args.name
     if (args.username !== undefined) updateData.username = args.username!.trim()
     if (args.bio !== undefined) updateData.bio = args.bio
@@ -295,6 +320,17 @@ export const completeUserSetup = mutation({
       throw new Error('User setup already completed')
     }
 
+    const slug = generateSlug(args.username)
+    const existingSlug = await ctx.db
+      .query('users')
+      .withIndex('by_slug', (q) => q.eq('slug', slug))
+      .unique()
+
+    if (existingSlug) {
+      throw new Error('Generated profile URL is already in use. Please try a slightly different username.')
+    }
+
+
     // Validate username
     const username = args.username.trim().toLowerCase()
     if (!username || username.length < 3 || username.length > 20) {
@@ -321,6 +357,7 @@ export const completeUserSetup = mutation({
       name: args.displayName,
       bio: args.bio,
       profilePicture: args.profilePicture,
+      slug,
       isSetupComplete: true,
     })
 

@@ -124,11 +124,8 @@ export default function ProfileSettings() {
         profilePicture: profilePicture || undefined,
       })
       setSuccess('Profile updated successfully!')
+      router.push('/dashboard?success=Profile updated successfully!')
       
-      // Redirect back to dashboard after successful update
-      setTimeout(() => {
-        router.push('/dashboard')
-      }, 1500)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update profile')
     } finally {

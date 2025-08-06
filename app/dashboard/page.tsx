@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useSearchParams, usePathname, useRouter } from 'next/navigation'
 import { useQuery, useMutation } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import { Id } from '@/convex/_generated/dataModel'
@@ -13,6 +14,12 @@ type TabType = 'published' | 'private' | 'learning'
 
 export default function Dashboard() {
   const [activeTab, setActiveTab] = useState<TabType>('published')
+  const searchParams = useSearchParams()
+  const pathname = usePathname()
+  const router = useRouter()
+  const successMessage = searchParams.get('success')
+  const [showSuccessAlert, setShowSuccessAlert] = useState(false)
+  const [currentAlertMessage, setCurrentAlertMessage] = useState('')
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; tree: { _id: string; title: string } | null }>({
     isOpen: false,
@@ -31,6 +38,28 @@ export default function Dashboard() {
   const removeSkilltreeFromLearning = useMutation(api.user_progress.removeSkilltreeFromLearning)
 
   const publicTrees = allTrees?.filter(tree => tree.isPublic) || []
+
+  useEffect(() => {
+    if (currentAlertMessage) {
+      setShowSuccessAlert(true)
+
+      const timerId = setTimeout(() => {
+        setShowSuccessAlert(false) // Hide the message after 3 seconds
+      }, 3000);
+
+      return () => { // Cleanup function
+        clearTimeout(timerId); // Clear the timer if component unmounts or dependencies change
+      };
+    }
+  }, [currentAlertMessage, setShowSuccessAlert, router, pathname]);
+
+  // New useEffect for reading URL and cleaning it
+  useEffect(() => {
+    if (successMessage) {
+      setCurrentAlertMessage(successMessage) // Store the message in local state
+      router.replace(pathname) // Clear the URL parameter immediately
+    }
+  }, [successMessage, setCurrentAlertMessage, router, pathname]);
 
   const handleDeleteClick = (skilltreeId: string, title: string) => {
     setDeleteModal({
@@ -241,6 +270,13 @@ export default function Dashboard() {
       <Navigation />
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        {currentAlertMessage && showSuccessAlert && (
+        <div className="p-4 bg-green-50 border border-green-200 rounded-md text-green-600 mb-4">
+          <p>{currentAlertMessage}</p>
+        </div>
+        )}
+
         {/* Profile Header */}
         <div className="bg-white shadow rounded-lg mb-8">
           <div className="px-6 py-8">

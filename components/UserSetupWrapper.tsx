@@ -5,6 +5,7 @@ import { useQuery, useMutation } from 'convex/react'
 import { Authenticated, useConvexAuth } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import UserSetupModal from './UserSetupModal'
+import { useRouter } from 'next/navigation'
 
 interface UserSetupWrapperProps {
   children: React.ReactNode
@@ -17,6 +18,7 @@ export default function UserSetupWrapper({ children }: UserSetupWrapperProps) {
   const wasAuthenticatedRef = useRef(false)
   const currentUser = useQuery(api.users.getCurrentUser)
   const getOrCreateUser = useMutation(api.users.getOrCreateUser)
+  const router = useRouter()
 
   useEffect(() => {
     // Track authentication state changes
@@ -73,7 +75,7 @@ export default function UserSetupWrapper({ children }: UserSetupWrapperProps) {
   const handleSetupComplete = () => {
     setShowSetupModal(false)
     // Optionally refresh the page or refetch user data
-    window.location.reload()
+    router.refresh()
   }
 
   return (
