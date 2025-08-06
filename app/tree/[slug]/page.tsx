@@ -2,8 +2,9 @@
 
 import { useState } from 'react'
 import { useQuery, useMutation } from 'convex/react'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { api } from '@/convex/_generated/api'
+import { Id } from '@/convex/_generated/dataModel'
 import Navigation from '@/components/Navigation'
 import SkillTreeCanvas from '@/components/SkillTreeCanvas'
 import { TreePine, Share2, Edit, Calendar, BookOpen, BookOpenCheck } from 'lucide-react'
@@ -14,6 +15,7 @@ import { SignInButton } from '@clerk/nextjs'
 
 export default function ViewSkillTree() {
   const params = useParams()
+  const router = useRouter()
   const slug = params.slug as string
   
   const [selectedNode, setSelectedNode] = useState<string | null>(null)
@@ -21,6 +23,7 @@ export default function ViewSkillTree() {
 
   // Queries
   const skilltree = useQuery(api.skilltrees.getBySlug, { slug })
+  const currentUser = useQuery(api.users.getCurrentUser)
   const skilltreeId = skilltree?._id
   const nodes = useQuery(api.nodes.getBySkillTree, skilltreeId ? { skilltreeId } : "skip")
   const edges = useQuery(api.edges.getBySkillTree, skilltreeId ? { skilltreeId } : "skip")
@@ -34,6 +37,7 @@ export default function ViewSkillTree() {
   const addSkilltreeToLearning = useMutation(api.user_progress.addSkilltreeToLearning)
   const removeSkilltreeFromLearning = useMutation(api.user_progress.removeSkilltreeFromLearning)
   const updateNodeProgress = useMutation(api.user_progress.updateNodeProgress)
+  const forkSkilltree = useMutation(api.skilltrees.fork)
 
   const handleNodeClick = (nodeId: string) => {
     setSelectedNode(nodeId)
@@ -61,7 +65,7 @@ export default function ViewSkillTree() {
           text: skilltree?.description || 'Check out this skill tree!',
           url: window.location.href,
         })
-      } catch (err) {
+      } catch {
         // Fall back to clipboard
         await navigator.clipboard.writeText(window.location.href)
       }
@@ -91,9 +95,19 @@ export default function ViewSkillTree() {
 
   const handleNodeProgressUpdate = async (nodeId: string, status: string) => {
     try {
-      await updateNodeProgress({ nodeId: nodeId as any, status })
+      await updateNodeProgress({ nodeId: nodeId as Id<"nodes">, status })
     } catch (err) {
       console.error('Failed to update node progress:', err)
+    }
+  }
+
+  const handleFork = async () => {
+    if (!skilltree) return
+    try {
+      const forkedSkilltreeId = await forkSkilltree({ skilltreeId: skilltree._id })
+      router.push(`/edit/${forkedSkilltreeId}`)
+    } catch (err) {
+      console.error('Failed to fork skilltree:', err)
     }
   }
 
@@ -180,6 +194,29 @@ export default function ViewSkillTree() {
                       <Calendar className="h-4 w-4 mr-1" />
                       <span>Created {formatDate(skilltree._creationTime)}</span>
                     </div>
+                    {skilltree.author && (
+                      <div className="flex items-center">
+                        <span>by</span>
+                        <Link 
+                          href={currentUser?._id === skilltree.author._id ? `/dashboard` : `/user/${skilltree.author._id}`}
+                          className="ml-1 text-green-600 hover:text-green-700 font-medium"
+                        >
+                          {skilltree.author.name}
+                        </Link>
+                        {skilltree.originalCreator && (
+                          <span className="ml-2 text-xs text-gray-500">
+                            (forked from{' '}
+                            <Link 
+                              href={`/user/${skilltree.originalCreator._id}`}
+                              className="text-green-600 hover:text-green-700"
+                            >
+                              {skilltree.originalCreator.name}
+                            </Link>
+                            )
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -204,19 +241,28 @@ export default function ViewSkillTree() {
                   </span>
                 </div>
                 
-                <div className="h-6 border-l border-gray-300" />
-                
-                <div className="flex items-center space-x-2">
-                  <span className="text-sm text-gray-600">Rate this tree:</span>
-                  <ReactStarsRating
-                    count={5}
-                    value={currentUserRating}
-                    onChange={handleRatingChange}
-                    size={20}
-                    color="#d1d5db"
-                    activeColor="#fbbf24"
-                  />
-                </div>
+                <Authenticated>
+                  <div className="h-6 border-l border-gray-300" />
+                  
+                  <div className="flex items-center space-x-2">
+                    <span className="text-sm text-gray-600">Rate this tree:</span>
+                    <ReactStarsRating
+                      count={5}
+                      value={currentUserRating}
+                      onChange={handleRatingChange}
+                      size={20}
+                      edit={true}
+                      color="#d1d5db"
+                      activeColor="#fbbf24"
+                    />
+                  </div>
+                </Authenticated>
+                <Unauthenticated>
+                  <div className="h-6 border-l border-gray-300" />
+                  <div className="flex items-center space-x-2">
+                    <span className="text-sm text-gray-600">Sign in to rate this tree</span>
+                  </div>
+                </Unauthenticated>
               </div>
             </div>
             
@@ -258,13 +304,24 @@ export default function ViewSkillTree() {
                 </SignInButton>
               </Unauthenticated>
               
-              <Link
-                href={`/edit/${skilltree._id}`}
-                className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
-              >
-                <Edit className="h-4 w-4 mr-2" />
-                Fork & Edit
-              </Link>
+              <Authenticated>
+                <button
+                  onClick={handleFork}
+                  className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+                >
+                  <Edit className="h-4 w-4 mr-2" />
+                  Fork & Edit
+                </button>
+              </Authenticated>
+              
+              <Unauthenticated>
+                <SignInButton>
+                  <button className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+                    <Edit className="h-4 w-4 mr-2" />
+                    Sign in to Fork
+                  </button>
+                </SignInButton>
+              </Unauthenticated>
             </div>
           </div>
         </div>
@@ -306,6 +363,85 @@ export default function ViewSkillTree() {
                   </div>
                 )}
                 
+                {selectedNodeData.bodyText && (
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-900 mb-2">Content</h4>
+                    <div className="text-sm text-gray-600 whitespace-pre-wrap">{selectedNodeData.bodyText}</div>
+                  </div>
+                )}
+                
+                {selectedNodeData.images && selectedNodeData.images.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-900 mb-2">Images</h4>
+                    <div className="space-y-2">
+                      {selectedNodeData.images.map((imageUrl, index) => (
+                        imageUrl && (
+                          <div key={index}>
+                            <img 
+                              src={imageUrl} 
+                              alt={`Image ${index + 1}`}
+                              className="w-full rounded-md border border-gray-200"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none'
+                              }}
+                            />
+                          </div>
+                        )
+                      ))}
+                    </div>
+                  </div>
+                )}
+                
+                {selectedNodeData.videos && selectedNodeData.videos.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-900 mb-2">Videos</h4>
+                    <div className="space-y-2">
+                      {selectedNodeData.videos.map((videoUrl, index) => (
+                        videoUrl && (
+                          <div key={index}>
+                            <a
+                              href={videoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center text-sm text-green-600 hover:text-green-700"
+                            >
+                              Watch Video {selectedNodeData.videos!.length > 1 ? `${index + 1}` : ''} →
+                            </a>
+                          </div>
+                        )
+                      ))}
+                    </div>
+                  </div>
+                )}
+                
+                {selectedNodeData.references && selectedNodeData.references.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-900 mb-2">References</h4>
+                    <div className="space-y-2">
+                      {selectedNodeData.references.map((ref, index) => (
+                        ref.url && (
+                          <div key={index} className="flex items-start space-x-2">
+                            <div className="flex-1">
+                              <div className="text-sm font-medium text-gray-900">{ref.title || 'Reference'}</div>
+                              {ref.type && (
+                                <div className="text-xs text-gray-500 capitalize">{ref.type}</div>
+                              )}
+                              <a
+                                href={ref.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-sm text-green-600 hover:text-green-700"
+                              >
+                                Open Reference →
+                              </a>
+                            </div>
+                          </div>
+                        )
+                      ))}
+                    </div>
+                  </div>
+                )}
+                
                 {selectedNodeData.contentUrl && (
                   <div>
                     <h4 className="text-sm font-medium text-gray-900 mb-2">Learning Resource</h4>
@@ -324,7 +460,7 @@ export default function ViewSkillTree() {
                   <h4 className="text-sm font-medium text-gray-900 mb-2">Status</h4>
                   {isInLearningMode ? (
                     <div className="space-y-2">
-                      <div className="flex space-x-2">
+                      <div className="grid grid-cols-2 gap-2">
                         <button
                           onClick={() => handleNodeProgressUpdate(selectedNode!, 'not-started')}
                           className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
@@ -355,6 +491,16 @@ export default function ViewSkillTree() {
                         >
                           Completed
                         </button>
+                        <button
+                          onClick={() => handleNodeProgressUpdate(selectedNode!, 'skipped')}
+                          className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+                            selectedNodeProgress === 'skipped'
+                              ? 'bg-gray-300 text-gray-800'
+                              : 'bg-gray-50 text-gray-600 hover:bg-gray-200'
+                          }`}
+                        >
+                          Skipped
+                        </button>
                       </div>
                       <p className="text-xs text-gray-500">
                         Click to update your progress on this skill
@@ -366,12 +512,16 @@ export default function ViewSkillTree() {
                         ? 'bg-green-100 text-green-800' 
                         : selectedNodeData.status === 'in-progress'
                         ? 'bg-yellow-100 text-yellow-800'
+                        : selectedNodeData.status === 'skipped'
+                        ? 'bg-gray-200 text-gray-600'
                         : 'bg-gray-100 text-gray-800'
                     }`}>
                       {selectedNodeData.status === 'completed' 
                         ? 'Completed' 
                         : selectedNodeData.status === 'in-progress'
                         ? 'In Progress'
+                        : selectedNodeData.status === 'skipped'
+                        ? 'Skipped'
                         : 'Not Started'
                       }
                     </span>

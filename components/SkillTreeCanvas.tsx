@@ -23,6 +23,14 @@ interface SkillTreeNode {
   _id: string
   label: string
   description?: string
+  bodyText?: string
+  images?: string[]
+  videos?: string[]
+  references?: Array<{
+    title: string
+    url: string
+    type?: string
+  }>
   contentUrl?: string
   x: number
   y: number
@@ -44,6 +52,7 @@ interface SkillTreeCanvasProps {
   onEdgeCreate?: (source: string, target: string) => void
   onEdgeDelete?: (edgeId: string) => void
   onNodeClick?: (nodeId: string) => void
+  onNodeDelete?: (nodeId: string) => void
   readOnly?: boolean
 }
 
@@ -54,6 +63,7 @@ export default function SkillTreeCanvas({
   onEdgeCreate,
   onEdgeDelete,
   onNodeClick,
+  onNodeDelete,
   readOnly = false
 }: SkillTreeCanvasProps) {
   // Transform database nodes to React Flow format
@@ -67,9 +77,11 @@ export default function SkillTreeCanvas({
         description: node.description,
         contentUrl: node.contentUrl,
         status: node.status || 'not-started',
-        onClick: () => onNodeClick?.(node._id)
+        onClick: () => onNodeClick?.(node._id),
+        onDelete: readOnly ? undefined : () => onNodeDelete?.(node._id),
+        readOnly
       },
-    })), [initialNodes, onNodeClick]
+    })), [initialNodes, onNodeClick, onNodeDelete, readOnly]
   )
 
   // Transform database edges to React Flow format
@@ -127,45 +139,40 @@ export default function SkillTreeCanvas({
   const handleNodesChange = useCallback((changes: NodeChange<Node>[]) => {
     if (readOnly) return
     
+    // Apply changes to React Flow immediately for smooth dragging
     onReactFlowNodesChange(changes)
     
-    // Update parent component when nodes are moved
+    // Only update parent component when dragging is complete (not during drag)
     if (onNodesChange) {
       const positionChanges = changes.filter((c): c is NodePositionChange => 
-        c.type === 'position'
+        c.type === 'position' && c.dragging === false // Only trigger when drag ends
       )
       
       if (positionChanges.length > 0) {
-        const updatedNodes = nodes.map(node => {
-          const positionChange = positionChanges.find(c => c.id === node.id)
-          
-          if (positionChange && positionChange.position) {
-            return {
-              _id: node.id,
-              label: node.data.label as string,
-              description: node.data.description as string | undefined,
-              contentUrl: node.data.contentUrl as string | undefined,
-              x: positionChange.position.x,
-              y: positionChange.position.y,
-              status: node.data.status as string | undefined,
-              skilltreeId: 'current' // This should be set by parent
-            }
-          }
-          return {
-            _id: node.id,
-            label: node.data.label as string,
-            description: node.data.description as string | undefined,
-            contentUrl: node.data.contentUrl as string | undefined,
-            x: node.position.x,
-            y: node.position.y,
-            status: node.data.status as string | undefined,
-            skilltreeId: 'current'
-          }
-        })
-        onNodesChange(updatedNodes)
+        // Use current React Flow nodes state for accurate positions
+        setTimeout(() => {
+          setNodes(currentNodes => {
+            const updatedNodes = currentNodes.map(node => {
+              const positionChange = positionChanges.find(c => c.id === node.id)
+              
+              return {
+                _id: node.id,
+                label: node.data.label as string,
+                description: node.data.description as string | undefined,
+                contentUrl: node.data.contentUrl as string | undefined,
+                x: positionChange?.position?.x ?? node.position.x,
+                y: positionChange?.position?.y ?? node.position.y,
+                status: node.data.status as string | undefined,
+                skilltreeId: 'current'
+              }
+            })
+            onNodesChange(updatedNodes)
+            return currentNodes // Don't change React Flow state here
+          })
+        }, 0)
       }
     }
-  }, [nodes, onReactFlowNodesChange, onNodesChange, readOnly])
+  }, [onReactFlowNodesChange, onNodesChange, readOnly, setNodes])
 
   const nodeTypes = useMemo(
     () => ({

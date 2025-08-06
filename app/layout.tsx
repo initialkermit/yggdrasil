@@ -1,8 +1,10 @@
 import type { Metadata } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import './globals.css'
-import { ClerkProvider } from '@clerk/nextjs'
 import ConvexClientProvider from '@/components/ConvexClientProvider'
+import UserSetupWrapper from '@/components/UserSetupWrapper'
+import { ThemeProvider } from '@/components/ThemeProvider'
+import { ClerkThemeProvider } from '@/components/ClerkThemeProvider'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -27,9 +29,15 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        <ClerkProvider>
-          <ConvexClientProvider>{children}</ConvexClientProvider>
-        </ClerkProvider>
+        <ThemeProvider>
+          <ClerkThemeProvider>
+            <ConvexClientProvider>
+              <UserSetupWrapper>
+                {children}
+              </UserSetupWrapper>
+            </ConvexClientProvider>
+          </ClerkThemeProvider>
+        </ThemeProvider>
       </body>
     </html>
   )

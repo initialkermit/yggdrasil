@@ -1,12 +1,12 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useQuery, useMutation } from 'convex/react'
 import { useRouter, useParams } from 'next/navigation'
 import { api } from '@/convex/_generated/api'
 import Navigation from '@/components/Navigation'
 import SkillTreeCanvas from '@/components/SkillTreeCanvas'
-import { ArrowLeft, Save, Plus } from 'lucide-react'
+import { ArrowLeft, Save, Plus, Edit } from 'lucide-react'
 import Link from 'next/link'
 import { Id } from '@/convex/_generated/dataModel'
 
@@ -14,6 +14,14 @@ interface NodeDetails {
   _id: string
   label: string
   description?: string
+  bodyText?: string
+  images?: string[]
+  videos?: string[]
+  references?: Array<{
+    title: string
+    url: string
+    type?: string
+  }>
   contentUrl?: string
   x: number
   y: number
@@ -30,11 +38,25 @@ export default function EditSkillTree() {
   const [selectedNode, setSelectedNode] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
+  const [isEditingHeader, setIsEditingHeader] = useState(false)
+  const [headerData, setHeaderData] = useState({
+    title: '',
+    description: '',
+    isPublic: true
+  })
   
   // Local state for form inputs to prevent lag
   const [localNodeData, setLocalNodeData] = useState<{
     label: string
     description: string
+    bodyText: string
+    images: string[]
+    videos: string[]
+    references: Array<{
+      title: string
+      url: string
+      type?: string
+    }>
     contentUrl: string
     status: string
   } | null>(null)
@@ -50,6 +72,7 @@ export default function EditSkillTree() {
   const deleteNode = useMutation(api.nodes.remove)
   const createEdge = useMutation(api.edges.create)
   const deleteEdge = useMutation(api.edges.remove)
+  const updateSkilltree = useMutation(api.skilltrees.update)
 
   // Debounced update function
   const debouncedUpdate = useMemo(() => {
@@ -65,6 +88,17 @@ export default function EditSkillTree() {
     }
   }, [updateNode])
 
+  // Initialize header data when skilltree loads
+  useEffect(() => {
+    if (skilltree) {
+      setHeaderData({
+        title: skilltree.title,
+        description: skilltree.description || '',
+        isPublic: skilltree.isPublic
+      })
+    }
+  }, [skilltree])
+
   // Update local state when selected node changes
   useEffect(() => {
     if (selectedNode && nodes) {
@@ -73,6 +107,10 @@ export default function EditSkillTree() {
         setLocalNodeData({
           label: nodeData.label,
           description: nodeData.description || '',
+          bodyText: nodeData.bodyText || '',
+          images: nodeData.images || [],
+          videos: nodeData.videos || [],
+          references: nodeData.references || [],
           contentUrl: nodeData.contentUrl || '',
           status: nodeData.status || 'not-started'
         })
@@ -142,12 +180,28 @@ export default function EditSkillTree() {
     setSelectedNode(nodeId)
   }
 
+  const handleSaveHeader = async () => {
+    if (!skilltreeId) return
+    try {
+      await updateSkilltree({
+        id: skilltreeId,
+        title: headerData.title.trim(),
+        description: headerData.description.trim() || undefined,
+        isPublic: headerData.isPublic
+      })
+      setIsEditingHeader(false)
+    } catch (err) {
+      console.error('Failed to update skilltree:', err)
+      setError('Failed to update skill tree details')
+    }
+  }
+
   const handleSave = async () => {
     setIsLoading(true)
     try {
       // Any final save operations can go here
       router.push('/dashboard')
-    } catch (err) {
+    } catch {
       setError('Failed to save changes')
     } finally {
       setIsLoading(false)
@@ -187,7 +241,7 @@ export default function EditSkillTree() {
       <div className="bg-white border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-4 flex-1">
               <Link
                 href="/dashboard"
                 className="inline-flex items-center text-sm text-gray-500 hover:text-gray-700"
@@ -196,7 +250,84 @@ export default function EditSkillTree() {
                 Dashboard
               </Link>
               <div className="h-6 border-l border-gray-300" />
-              <h1 className="text-lg font-semibold text-gray-900">{skilltree.title}</h1>
+              {isEditingHeader ? (
+                <div className="flex-1 flex items-center space-x-3">
+                  <div className="flex-1 space-y-2">
+                    <input
+                      type="text"
+                      value={headerData.title}
+                      onChange={(e) => setHeaderData(prev => ({ ...prev, title: e.target.value }))}
+                      className="w-full text-lg font-semibold border border-gray-300 rounded-md px-3 py-1 focus:outline-none focus:ring-green-500 focus:border-green-500"
+                      placeholder="Tree title"
+                    />
+                    <input
+                      type="text"
+                      value={headerData.description}
+                      onChange={(e) => setHeaderData(prev => ({ ...prev, description: e.target.value }))}
+                      className="w-full text-sm border border-gray-300 rounded-md px-3 py-1 focus:outline-none focus:ring-green-500 focus:border-green-500"
+                      placeholder="Tree description (optional)"
+                    />
+                    <label className="flex items-center text-sm">
+                      <input
+                        type="checkbox"
+                        checked={headerData.isPublic}
+                        onChange={(e) => setHeaderData(prev => ({ ...prev, isPublic: e.target.checked }))}
+                        className="mr-2 h-4 w-4 text-green-600 focus:ring-green-500 border-gray-300 rounded"
+                      />
+                      Make this tree public
+                    </label>
+                  </div>
+                  <div className="flex space-x-2">
+                    <button
+                      onClick={handleSaveHeader}
+                      className="px-3 py-1 bg-green-600 text-white rounded-md text-sm hover:bg-green-700"
+                    >
+                      Save
+                    </button>
+                    <button
+                      onClick={() => {
+                        setIsEditingHeader(false)
+                        // Reset to original values
+                        if (skilltree) {
+                          setHeaderData({
+                            title: skilltree.title,
+                            description: skilltree.description || '',
+                            isPublic: skilltree.isPublic
+                          })
+                        }
+                      }}
+                      className="px-3 py-1 border border-gray-300 rounded-md text-sm hover:bg-gray-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex-1 flex items-center justify-between">
+                  <div>
+                    <h1 className="text-lg font-semibold text-gray-900">{skilltree.title}</h1>
+                    {skilltree.description && (
+                      <p className="text-sm text-gray-600">{skilltree.description}</p>
+                    )}
+                    <div className="flex items-center text-xs text-gray-500 mt-1">
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                        skilltree.isPublic 
+                          ? 'bg-green-100 text-green-800' 
+                          : 'bg-gray-100 text-gray-800'
+                      }`}>
+                        {skilltree.isPublic ? 'Public' : 'Private'}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setIsEditingHeader(true)}
+                    className="p-2 text-gray-400 hover:text-gray-600 rounded-md hover:bg-gray-100"
+                    title="Edit tree details"
+                  >
+                    <Edit className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
             </div>
             
             <div className="flex items-center space-x-3">
@@ -238,6 +369,14 @@ export default function EditSkillTree() {
             onEdgeCreate={handleEdgeCreate}
             onEdgeDelete={handleEdgeDelete}
             onNodeClick={handleNodeClick}
+            onNodeDelete={(nodeId) => {
+              if (confirm('Are you sure you want to delete this node?')) {
+                deleteNode({ id: nodeId as Id<"nodes"> })
+                if (selectedNode === nodeId) {
+                  setSelectedNode(null)
+                }
+              }
+            }}
             readOnly={false}
           />
         </div>
@@ -289,7 +428,177 @@ export default function EditSkillTree() {
                 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Content URL
+                    Body Text
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={displayData.bodyText || ''}
+                    onChange={(e) => {
+                      setLocalNodeData(prev => prev ? { ...prev, bodyText: e.target.value } : null)
+                      debouncedUpdate(selectedNode, { bodyText: e.target.value })
+                    }}
+                    placeholder="Detailed explanation, learning content, etc."
+                    className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-green-500 focus:border-green-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Images (URLs)
+                  </label>
+                  {displayData.images && displayData.images.map((imageUrl, index) => (
+                    <div key={index} className="flex space-x-2 mb-2">
+                      <input
+                        type="url"
+                        value={imageUrl}
+                        onChange={(e) => {
+                          const newImages = [...(displayData.images || [])]
+                          newImages[index] = e.target.value
+                          setLocalNodeData(prev => prev ? { ...prev, images: newImages } : null)
+                          debouncedUpdate(selectedNode, { images: newImages })
+                        }}
+                        placeholder="https://example.com/image.jpg"
+                        className="flex-1 border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-green-500 focus:border-green-500"
+                      />
+                      <button
+                        onClick={() => {
+                          const newImages = displayData.images?.filter((_, i) => i !== index) || []
+                          setLocalNodeData(prev => prev ? { ...prev, images: newImages } : null)
+                          debouncedUpdate(selectedNode, { images: newImages })
+                        }}
+                        className="px-3 py-2 text-red-600 hover:text-red-800"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    onClick={() => {
+                      const newImages = [...(displayData.images || []), '']
+                      setLocalNodeData(prev => prev ? { ...prev, images: newImages } : null)
+                    }}
+                    className="text-sm text-green-600 hover:text-green-700"
+                  >
+                    + Add Image
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Videos (URLs)
+                  </label>
+                  {displayData.videos && displayData.videos.map((videoUrl, index) => (
+                    <div key={index} className="flex space-x-2 mb-2">
+                      <input
+                        type="url"
+                        value={videoUrl}
+                        onChange={(e) => {
+                          const newVideos = [...(displayData.videos || [])]
+                          newVideos[index] = e.target.value
+                          setLocalNodeData(prev => prev ? { ...prev, videos: newVideos } : null)
+                          debouncedUpdate(selectedNode, { videos: newVideos })
+                        }}
+                        placeholder="https://youtube.com/watch?v=..."
+                        className="flex-1 border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-green-500 focus:border-green-500"
+                      />
+                      <button
+                        onClick={() => {
+                          const newVideos = displayData.videos?.filter((_, i) => i !== index) || []
+                          setLocalNodeData(prev => prev ? { ...prev, videos: newVideos } : null)
+                          debouncedUpdate(selectedNode, { videos: newVideos })
+                        }}
+                        className="px-3 py-2 text-red-600 hover:text-red-800"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    onClick={() => {
+                      const newVideos = [...(displayData.videos || []), '']
+                      setLocalNodeData(prev => prev ? { ...prev, videos: newVideos } : null)
+                    }}
+                    className="text-sm text-green-600 hover:text-green-700"
+                  >
+                    + Add Video
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    References
+                  </label>
+                  {displayData.references && displayData.references.map((ref, index) => (
+                    <div key={index} className="border border-gray-200 rounded-md p-3 mb-2 space-y-2">
+                      <input
+                        type="text"
+                        value={ref.title}
+                        onChange={(e) => {
+                          const newRefs = [...(displayData.references || [])]
+                          newRefs[index] = { ...newRefs[index], title: e.target.value }
+                          setLocalNodeData(prev => prev ? { ...prev, references: newRefs } : null)
+                          debouncedUpdate(selectedNode, { references: newRefs })
+                        }}
+                        placeholder="Reference title"
+                        className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-green-500 focus:border-green-500"
+                      />
+                      <div className="flex space-x-2">
+                        <input
+                          type="url"
+                          value={ref.url}
+                          onChange={(e) => {
+                            const newRefs = [...(displayData.references || [])]
+                            newRefs[index] = { ...newRefs[index], url: e.target.value }
+                            setLocalNodeData(prev => prev ? { ...prev, references: newRefs } : null)
+                            debouncedUpdate(selectedNode, { references: newRefs })
+                          }}
+                          placeholder="https://..."
+                          className="flex-1 border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-green-500 focus:border-green-500"
+                        />
+                        <select
+                          value={ref.type || ''}
+                          onChange={(e) => {
+                            const newRefs = [...(displayData.references || [])]
+                            newRefs[index] = { ...newRefs[index], type: e.target.value || undefined }
+                            setLocalNodeData(prev => prev ? { ...prev, references: newRefs } : null)
+                            debouncedUpdate(selectedNode, { references: newRefs })
+                          }}
+                          className="border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-green-500 focus:border-green-500"
+                        >
+                          <option value="">Type</option>
+                          <option value="article">Article</option>
+                          <option value="video">Video</option>
+                          <option value="book">Book</option>
+                          <option value="course">Course</option>
+                          <option value="documentation">Documentation</option>
+                        </select>
+                        <button
+                          onClick={() => {
+                            const newRefs = displayData.references?.filter((_, i) => i !== index) || []
+                            setLocalNodeData(prev => prev ? { ...prev, references: newRefs } : null)
+                            debouncedUpdate(selectedNode, { references: newRefs })
+                          }}
+                          className="px-3 py-2 text-red-600 hover:text-red-800"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    onClick={() => {
+                      const newRefs = [...(displayData.references || []), { title: '', url: '' }]
+                      setLocalNodeData(prev => prev ? { ...prev, references: newRefs } : null)
+                    }}
+                    className="text-sm text-green-600 hover:text-green-700"
+                  >
+                    + Add Reference
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Content URL (Legacy)
                   </label>
                   <input
                     type="url"
@@ -301,6 +610,7 @@ export default function EditSkillTree() {
                     placeholder="https://..."
                     className="w-full border border-gray-300 rounded-md px-3 py-2 focus:outline-none focus:ring-green-500 focus:border-green-500"
                   />
+                  <p className="text-xs text-gray-500 mt-1">For backward compatibility. Use the sections above instead.</p>
                 </div>
 
                 <div>
@@ -321,6 +631,7 @@ export default function EditSkillTree() {
                     <option value="not-started">Not Started</option>
                     <option value="in-progress">In Progress</option>
                     <option value="completed">Completed</option>
+                    <option value="skipped">Skipped</option>
                   </select>
                 </div>
 

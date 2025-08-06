@@ -8,7 +8,7 @@ import { TreePine, Eye, Calendar } from 'lucide-react'
 import ReactStarsRating from 'react-rating-stars-component'
 
 export default function Discover() {
-  const skilltrees = useQuery(api.skilltrees.getPublicSkilltrees, { limit: 20 })
+  const skilltrees = useQuery(api.skilltrees.getPublicSkilltreesWithStats, { limit: 20 })
 
   const formatDate = (timestamp: number) => {
     return new Date(timestamp).toLocaleDateString('en-US', {
@@ -75,6 +75,17 @@ export default function Discover() {
                         <Calendar className="h-4 w-4 mr-1" />
                         <span>{formatDate(tree._creationTime)}</span>
                       </div>
+                      {tree.author && (
+                        <div className="flex items-center">
+                          <span>by</span>
+                          <Link 
+                            href={`/user/${tree.author._id}`}
+                            className="ml-1 text-green-600 hover:text-green-700 font-medium"
+                          >
+                            {tree.author.name}
+                          </Link>
+                        </div>
+                      )}
                     </div>
                     
                     <Link
@@ -86,21 +97,23 @@ export default function Discover() {
                     </Link>
                   </div>
 
-                  {/* Rating display placeholder - will be populated when we add rating queries */}
                   <div className="mt-3 pt-3 border-t border-gray-200">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center">
                         <ReactStarsRating
                           count={5}
-                          value={0} // This will be replaced with actual rating data
+                          value={tree.averageRating}
                           size={16}
                           edit={false}
                           color="#d1d5db"
                           activeColor="#fbbf24"
                         />
                         <span className="ml-2 text-sm text-gray-500">
-                          (0 ratings)
+                          ({tree.totalRatings} rating{tree.totalRatings !== 1 ? 's' : ''})
                         </span>
+                      </div>
+                      <div className="text-sm text-gray-500">
+                        {tree.learnerCount} learning
                       </div>
                     </div>
                   </div>

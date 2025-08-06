@@ -1,20 +1,35 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import { useQuery } from 'convex/react'
+import { useSearchParams } from 'next/navigation'
 import { api } from '@/convex/_generated/api'
 import Navigation from '@/components/Navigation'
 import Link from 'next/link'
-import { TreePine, Eye, Calendar, Search, Filter, TrendingUp } from 'lucide-react'
+import { TreePine, Calendar, Filter, TrendingUp, BookOpen, Edit } from 'lucide-react'
 import ReactStarsRating from 'react-rating-stars-component'
+
 
 type SortOption = 'newest' | 'oldest' | 'highest-rated' | 'most-popular'
 
-export default function Home() {
-  const [searchQuery, setSearchQuery] = useState('')
+function HomeContent() {
+  const searchParams = useSearchParams()
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '')
   const [sortBy, setSortBy] = useState<SortOption>('newest')
   
-  const skilltrees = useQuery(api.skilltrees.getPublicSkilltrees, { limit: 50 })
+  const skilltrees = useQuery(api.skilltrees.getPublicSkilltreesWithStats, { limit: 50 })
+  const currentUser = useQuery(api.users.getCurrentUser)
+  const userLearningTrees = useQuery(api.skilltrees.getUserLearningSkilltrees, {})
+  
+  // Create a set of learning tree IDs for quick lookup
+  const learningTreeIds = new Set(userLearningTrees?.map(tree => tree._id) || [])
+  
+  useEffect(() => {
+    const searchParam = searchParams.get('search')
+    if (searchParam) {
+      setSearchQuery(searchParam)
+    }
+  }, [searchParams])
   
   // Filter and sort skilltrees
   const filteredAndSortedSkilltrees = skilltrees
@@ -29,11 +44,17 @@ export default function Home() {
         case 'oldest':
           return a._creationTime - b._creationTime
         case 'highest-rated':
-          // TODO: Add rating sorting when ratings are integrated
-          return b._creationTime - a._creationTime
+          // Sort by average rating (descending), then by number of ratings
+          if (b.averageRating !== a.averageRating) {
+            return b.averageRating - a.averageRating
+          }
+          return b.totalRatings - a.totalRatings
         case 'most-popular':
-          // TODO: Add popularity sorting
-          return b._creationTime - a._creationTime
+          // Sort by learner count (descending), then by ratings
+          if (b.learnerCount !== a.learnerCount) {
+            return b.learnerCount - a.learnerCount
+          }
+          return b.totalRatings - a.totalRatings
         default:
           return b._creationTime - a._creationTime
       }
@@ -49,39 +70,28 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Navigation />
+      <Navigation searchQuery={searchQuery} onSearchChange={setSearchQuery} />
       
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {/* Search Header */}
-        <div className="bg-white rounded-lg shadow-sm border p-6 mb-6">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div className="flex-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
-                <input
-                  type="text"
-                  placeholder="Search skill trees..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                />
-              </div>
-            </div>
+        {/* Sort Controls */}
+        <div className="bg-white rounded-lg shadow-sm border p-4 mb-6">
+          <div className="flex items-center justify-between">
+            <h1 className="text-2xl font-bold text-gray-900">
+              {searchQuery ? `Search results for "${searchQuery}"` : 'Discover Skill Trees'}
+            </h1>
             
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-2">
-                <Filter className="h-5 w-5 text-gray-500" />
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortOption)}
-                  className="border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                >
-                  <option value="newest">Newest First</option>
-                  <option value="oldest">Oldest First</option>
-                  <option value="highest-rated">Highest Rated</option>
-                  <option value="most-popular">Most Popular</option>
-                </select>
-              </div>
+            <div className="flex items-center space-x-2">
+              <Filter className="h-5 w-5 text-gray-500" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortOption)}
+                className="border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent"
+              >
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+                <option value="highest-rated">Highest Rated</option>
+                <option value="most-popular">Most Popular</option>
+              </select>
             </div>
           </div>
         </div>
@@ -106,29 +116,39 @@ export default function Home() {
         ) : (
           <div className="space-y-4">
             {filteredAndSortedSkilltrees?.map((tree) => (
-              <div
+              <Link 
                 key={tree._id}
-                className="bg-white border rounded-lg hover:shadow-md transition-shadow p-6"
+                href={`/tree/${tree.slug}`}
+                className="block bg-white border rounded-lg hover:shadow-md transition-shadow p-6 cursor-pointer"
               >
                 <div className="flex items-start space-x-4">
                   <TreePine className="h-8 w-8 text-green-600 flex-shrink-0 mt-1" />
                   
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between mb-2">
-                      <h2 className="text-xl font-semibold text-gray-900 hover:text-green-600">
-                        <Link href={`/tree/${tree.slug}`}>
+                    <div className="mb-2 flex items-start justify-between">
+                      <div className="flex items-center space-x-2">
+                        <h2 className="text-xl font-semibold text-gray-900 hover:text-green-600 transition-colors">
                           {tree.title}
-                        </Link>
-                      </h2>
-                      
-                      <div className="flex items-center space-x-2 ml-4">
-                        <Link
-                          href={`/tree/${tree.slug}`}
-                          className="inline-flex items-center px-3 py-1.5 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
-                        >
-                          <Eye className="h-4 w-4 mr-1" />
-                          View
-                        </Link>
+                        </h2>
+                        <div className="flex items-center space-x-1">
+                          {/* Learning library icon */}
+                          {currentUser && learningTreeIds.has(tree._id) && (
+                            <div title="In your learning library">
+                              <BookOpen className="h-4 w-4 text-blue-500" />
+                            </div>
+                          )}
+                          {/* Edit icon for user's own trees */}
+                          {currentUser && tree.author._id === currentUser._id && (
+                            <Link
+                              href={`/edit/${tree._id}`}
+                              className="text-gray-400 hover:text-gray-600"
+                              title="Edit this tree"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Link>
+                          )}
+                        </div>
                       </div>
                     </div>
                     
@@ -145,29 +165,55 @@ export default function Home() {
                       </div>
                       
                       <div className="flex items-center space-x-1">
+                        <span className="text-gray-500">by</span>
+                        <Link 
+                          href={currentUser?._id === tree.author._id ? `/dashboard` : `/user/${tree.author._id}`}
+                          className="text-gray-600 hover:text-green-600 transition-colors"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {tree.author.name}
+                        </Link>
+                      </div>
+                      
+                      <div className="flex items-center space-x-1">
                         <ReactStarsRating
                           count={5}
-                          value={0} // TODO: Add actual rating data
+                          value={tree.averageRating}
                           size={16}
                           edit={false}
                           color="#d1d5db"
                           activeColor="#fbbf24"
                         />
-                        <span>(0 ratings)</span>
+                        <span>({tree.totalRatings} rating{tree.totalRatings !== 1 ? 's' : ''})</span>
                       </div>
                       
                       <div className="flex items-center space-x-1">
                         <TrendingUp className="h-4 w-4" />
-                        <span>0 learning</span> {/* TODO: Add learner count */}
+                        <span>{tree.learnerCount} learning</span>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         )}
       </main>
     </div>
+  )
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-50">
+        <Navigation />
+        <div className="flex justify-center items-center h-96">
+          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-green-600"></div>
+        </div>
+      </div>
+    }>
+      <HomeContent />
+    </Suspense>
   )
 }

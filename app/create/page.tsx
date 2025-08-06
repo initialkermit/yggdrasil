@@ -11,7 +11,7 @@ import Link from 'next/link'
 export default function CreateSkillTree() {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [isPublic, setIsPublic] = useState(false)
+  const [isPublic, setIsPublic] = useState(true)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
 

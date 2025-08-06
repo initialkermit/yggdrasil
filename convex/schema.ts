@@ -5,8 +5,13 @@ export default defineSchema({
   users: defineTable({
     clerkUserId: v.string(),
     name: v.string(),
+    username: v.optional(v.string()),
     email: v.string(),
-  }).index("by_clerk_user_id", ["clerkUserId"]),
+    bio: v.optional(v.string()),
+    profilePicture: v.optional(v.string()),
+    isSetupComplete: v.optional(v.boolean()),
+  }).index("by_clerk_user_id", ["clerkUserId"])
+    .index("by_username", ["username"]),
 
   skilltrees: defineTable({
     title: v.string(),
@@ -14,15 +19,26 @@ export default defineSchema({
     userId: v.id("users"),
     slug: v.string(),
     isPublic: v.boolean(),
+    originalSkilltreeId: v.optional(v.id("skilltrees")),
+    originalCreatorId: v.optional(v.id("users")),
   })
     .index("by_user_id", ["userId"])
-    .index("by_slug", ["slug"]),
+    .index("by_slug", ["slug"])
+    .index("by_original", ["originalSkilltreeId"]),
 
   nodes: defineTable({
     skilltreeId: v.id("skilltrees"),
     label: v.string(),
     description: v.optional(v.string()),
-    contentUrl: v.optional(v.string()),
+    bodyText: v.optional(v.string()),
+    images: v.optional(v.array(v.string())),
+    videos: v.optional(v.array(v.string())),
+    references: v.optional(v.array(v.object({
+      title: v.string(),
+      url: v.string(),
+      type: v.optional(v.string()), // "article", "video", "book", "course", etc.
+    }))),
+    contentUrl: v.optional(v.string()), // Keep for backward compatibility
     x: v.number(),
     y: v.number(),
     status: v.optional(v.string()),
@@ -46,7 +62,7 @@ export default defineSchema({
     userId: v.id("users"),
     skilltreeId: v.id("skilltrees"),
     nodeId: v.id("nodes"),
-    status: v.string(), // "not-started", "in-progress", "completed"
+    status: v.string(), // "not-started", "in-progress", "completed", "skipped"
   })
     .index("by_user_skilltree", ["userId", "skilltreeId"])
     .index("by_user_node", ["userId", "nodeId"]),
